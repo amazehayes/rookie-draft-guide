@@ -39,6 +39,19 @@ COMMON_MAP = {
     "Pre-Draft Grade": "preDraftGrade",   # added 2026-11-26, on all four sheets
 }
 
+# Pre-draft team-strength columns (workbook, all classes, 2026-11-30; marker-system/build/add_pre_draft_team_cols.py).
+# PRE-DRAFT only: they never feed the grade. QB names its team column "Teams (by attempts)".
+PREDRAFT_MAP = {
+    "Best-Season Team": "teamSeason",
+    "Teams (by attempts)": "teamSeason",
+    "Team SP+": "teamSP",
+    "Pre-Draft Hit %": "pdHit",
+    "Pre-Draft Hit % +Team": "pdHitTeam",
+    "Pre-Draft Ceiling %": "pdCeil",
+    "Pre-Draft Ceiling % +Team": "pdCeilTeam",
+}
+PREDRAFT_PCT = {"pdHit", "pdHitTeam", "pdCeil", "pdCeilTeam"}
+
 POSITION_MAP = {
     "QB": {
         "Career.PA": "careerPA", "Career.PYd": "careerPYd", "Career.PTD": "careerPTD",
@@ -125,6 +138,10 @@ def round_value(json_key, value):
         return round(value, 1)
     if json_key in ("markers", "missing"):
         return int(round(value))
+    if json_key == "teamSP":
+        return round(value, 1)
+    if json_key in PREDRAFT_PCT:
+        return round(value, 4)       # 4 dp: 3 dp double-rounded 21.48% to 22% on the card
     if isinstance(value, float):
         return round(value, 4)
     return value
@@ -153,6 +170,9 @@ def export_position(wb, pos):
         p["grade"] = round_value("grade", raw.get("Final.Grade"))
         p["finalGrade"] = p["grade"]
         p["pff"] = round_value("pff", raw.get(adv_col))
+        for excel_col, json_key in PREDRAFT_MAP.items():
+            if excel_col in raw:
+                p[json_key] = round_value(json_key, raw.get(excel_col))
         for excel_col, json_key in POSITION_MAP[pos].items():
             val = round_value(json_key, raw.get(excel_col))
             if val is not None:
