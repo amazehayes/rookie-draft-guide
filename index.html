@@ -1638,9 +1638,9 @@ function rankLabel(p, list) {
   // Always rank by Final Grade regardless of current sort
   const data = yearCache[activeYear] || PLAYERS;
   const graded = data.filter(q => q.grade).sort((a,b) => (b.grade||0)-(a.grade||0));
-  const overall = graded.findIndex(q => q.name === p.name) + 1;
+  const overall = graded.findIndex(q => samePlayer(q, p)) + 1;
   const byPos = graded.filter(q => q.pos === p.pos);
-  const posRank = byPos.findIndex(q => q.name === p.name) + 1;
+  const posRank = byPos.findIndex(q => samePlayer(q, p)) + 1;
   const posLabel = p.pos + (posRank > 0 ? posRank : '');
   const overallLabel = overall > 0 ? '#' + overall + ' Overall' : 'Ungraded';
   return posLabel + ' · ' + overallLabel;
@@ -2162,13 +2162,27 @@ function renderModalProjection(p) {
 // ============================================================
 // DEEP-LINKABLE PLAYER URLS  (#player=<name-slug>-<year>)
 // ============================================================
-function playerSlug(p) {
-  if(!p) return '';
-  const base = (p.name || '').toLowerCase()
+function _slugPart(s) {
+  return (s || '').toLowerCase()
     .replace(/[.'']/g, '')
     .replace(/[^a-z0-9]+/g, '-')
     .replace(/^-+|-+$/g, '');
-  return base + '-' + (p.year || 2026);
+}
+// Same name + same class (2016 Michael Thomas x2, 2005 Alex Smith QB/TE, 2013 Ryan Griffin):
+// compare by identity, falling back to name + school when the objects are copies.
+function samePlayer(a, b) {
+  return a === b || (!!a && !!b && a.name === b.name && a.school === b.school && a.pos === b.pos);
+}
+function _hasNameTwin(p) {
+  const yr = p.year || 2026;
+  const pool = yr === 2026 ? PLAYERS : (yearCache[yr] || []);
+  return pool.some(q => q.name === p.name && !samePlayer(q, p));
+}
+function playerSlug(p) {
+  if(!p) return '';
+  const base = _slugPart(p.name);
+  // Only a name that repeats in its class gets the school, so every other link (and saved watchlist) is unchanged.
+  return base + (_hasNameTwin(p) ? '-' + _slugPart(p.school) : '') + '-' + (p.year || 2026);
 }
 
 function saveWatchlist() {
@@ -2204,7 +2218,9 @@ function findPlayerBySlug(slug) {
   if(!m) return null;
   const nameSlug = m[1], year = Number(m[2]);
   const pool = (year === 2026) ? PLAYERS : (yearCache[year] || []);
-  return pool.find(p => playerSlug(p) === slug) || null;
+  // Exact match first; then an old name-only link (from before same-name players got the school) still opens one.
+  return pool.find(p => playerSlug(p) === slug) ||
+         pool.find(p => _slugPart(p.name) + '-' + year === slug) || null;
 }
 
 let _suppressHashUpdate = false;
@@ -2238,6 +2254,10 @@ async function openPlayerFromHash() {
       const d = await res.json(); d.forEach(p => { if(!p.year) p.year = year; }); yearCache[year] = d;
     } catch(e) { yearCache[year] = []; }
   }
+  // The NFL career lookup loads on a timer; a linked card opened before it lands rendered without its
+  // NFL Career section. Wait for it, then make sure this class carries the fields.
+  await loadNFLLookup();
+  enrichPlayersWithNFL(year === 2026 ? PLAYERS : yearCache[year], year);
   const p = findPlayerBySlug(slug);
   if(p) {
     _suppressHashUpdate = true;
@@ -2249,6 +2269,7 @@ async function openPlayerFromHash() {
 function openModal(p){
   window._currentModalPlayer = p;
   if(!p)return;
+  if(p.nfl_seasons == null && NFL_LOOKUP) enrichPlayersWithNFL([p], p.year || 2026);   // class loaded after the lookup
   const col=posColor(p.pos);
   const mx=POS_MAX[p.pos]||14;const mk=p.markers||0;
   const pmx=PFF_MAX[p.pos]||10;const pmk=p.pff!=null?Math.round(p.pff):0;
@@ -2262,11 +2283,11 @@ function openModal(p){
   const list = _classData.length ? _classData : getFiltered();
   // Compute positional + overall grade rank within the draft class
   const _gradeList = [...list].filter(q=>q.grade).sort((a,b)=>(b.grade||0)-(a.grade||0));
-  const _overallRank = _gradeList.findIndex(q => q.name===p.name)+1 || '?';
+  const _overallRank = _gradeList.findIndex(q => samePlayer(q, p))+1 || '?';
   const _posCounts = {}; let _posRank = '?';
   _gradeList.forEach(q => {
     _posCounts[q.pos] = (_posCounts[q.pos]||0)+1;
-    if(q.name===p.name) _posRank = _posCounts[q.pos];
+    if(samePlayer(q, p)) _posRank = _posCounts[q.pos];
   });
   const rl = p.pos+_posRank+' · #'+_overallRank+' Overall';
   const lg=letterGrade(p.grade,p.finalGrade);
@@ -5224,15 +5245,23 @@ function renderTrendsTable(series) {
 // ============================================================
 // NFL OUTCOMES ENRICHMENT
 // ============================================================
-let NFL_LOOKUP = null;
+// var, not let: openPlayerFromHash() runs earlier in this script (deep links), and a let here would be in its
+// temporal dead zone then. No initialiser, so this line never resets a lookup that is already loading/loaded.
+var NFL_LOOKUP;
 // Same name in the same class (2016 Michael Thomas x2, 2005 Alex Smith QB/TE) is keyed name|year|school.
 function nflFor(p, yr) {
   if(!NFL_LOOKUP || !p) return null;
   return NFL_LOOKUP[p.name + '|' + yr + '|' + p.school] || NFL_LOOKUP[p.name + '|' + yr] || null;
 }
 
+var _nflLookupLoading;
 async function loadNFLLookup() {
   if(NFL_LOOKUP) return;
+  if(_nflLookupLoading) return _nflLookupLoading;      // one fetch, however many callers (timer + deep link)
+  _nflLookupLoading = _loadNFLLookup();
+  return _nflLookupLoading;
+}
+async function _loadNFLLookup() {
   try {
     const res = await fetch('data/nfl_lookup.json');
     NFL_LOOKUP = await res.json();
