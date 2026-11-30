@@ -1634,17 +1634,6 @@ let rankingsWatchlistOnly = false; // Rankings page: show only starred players
   });
 })();
 
-function rankLabel(p, list) {
-  // Always rank by Final Grade regardless of current sort
-  const data = yearCache[activeYear] || PLAYERS;
-  const graded = data.filter(q => q.grade).sort((a,b) => (b.grade||0)-(a.grade||0));
-  const overall = graded.findIndex(q => samePlayer(q, p)) + 1;
-  const byPos = graded.filter(q => q.pos === p.pos);
-  const posRank = byPos.findIndex(q => samePlayer(q, p)) + 1;
-  const posLabel = p.pos + (posRank > 0 ? posRank : '');
-  const overallLabel = overall > 0 ? '#' + overall + ' Overall' : 'Ungraded';
-  return posLabel + ' · ' + overallLabel;
-}
 
 // ---- MARKER EVALUATION ----
 function evalMarkers(p){
@@ -5706,7 +5695,9 @@ document.getElementById('shareModal').addEventListener('click', e => {
 
 document.getElementById('shareCopyLink').addEventListener('click', () => {
   if(!_sharePlayer) return;
-  const url = window.location.origin + window.location.pathname + '?player=' + encodeURIComponent(_sharePlayer.name);
+  // Same deep link as the card's own link button: class-aware, and unique for same-name players. The old
+  // '?player=<name>' link only ever searched the 2026 class (and hit the first namesake).
+  const url = window.location.origin + window.location.pathname + '#player=' + playerSlug(_sharePlayer);
   navigator.clipboard.writeText(url).then(() => {
     const btn = document.getElementById('shareCopyLink');
     btn.textContent = '\u2713 Copied!';
@@ -5932,10 +5923,16 @@ function roundRect(ctx, x, y, w, h, r) {
 window.addEventListener('load', () => {
   try {
     const params = new URLSearchParams(window.location.search);
-    const playerName = params.get('player');
+    const playerName = params.get('player');      // legacy share links (?player=<name>), before 2026-11-30
     if(playerName) {
-      const p = PLAYERS.find(p => p.name.toLowerCase() === playerName.toLowerCase());
-      if(p) setTimeout(() => openModal(p), 300);
+      const want = playerName.toLowerCase();
+      // 2026 first (as before), then the newest earlier class that has the name, once prefetch has loaded it.
+      const find = () => PLAYERS.find(p => p.name.toLowerCase() === want) ||
+        Object.keys(yearCache).map(Number).sort((a, b) => b - a)
+          .map(y => (yearCache[y] || []).find(p => p.name.toLowerCase() === want)).find(Boolean);
+      let tries = 0;
+      const attempt = () => { const p = find(); if(p) openModal(p); else if(++tries < 20) setTimeout(attempt, 500); };
+      setTimeout(attempt, 300);
     }
   } catch(e){}
 });
