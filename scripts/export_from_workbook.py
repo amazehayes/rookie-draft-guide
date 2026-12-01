@@ -52,6 +52,10 @@ PREDRAFT_MAP = {
 }
 PREDRAFT_PCT = {"pdHit", "pdHitTeam", "pdCeil", "pdCeilTeam"}
 
+# The 2027 prospect sheet takes school names from Draft Buzz, which spells a few differently from every
+# published class. Map them to the site's names so logos and the school filter match (2026-11-30).
+SCHOOL_FIX = {"Miami": "Miami (FL)", "Ole Miss": "Mississippi", "NC State": "North Carolina State"}
+
 POSITION_MAP = {
     "QB": {
         "Career.PA": "careerPA", "Career.PYd": "careerPYd", "Career.PTD": "careerPTD",
@@ -165,6 +169,7 @@ def export_position(wb, pos):
         p["year"] = raw["Year"]
         for excel_col, json_key in COMMON_MAP.items():
             p[json_key] = round_value(json_key, raw.get(excel_col))
+        p["school"] = SCHOOL_FIX.get(p.get("school"), p.get("school"))
         p["missing"] = round_value("missing", raw.get("Missing"))
         p["markers"] = round_value("markers", raw.get("Markers"))
         p["grade"] = round_value("grade", raw.get("Final.Grade"))
@@ -188,13 +193,21 @@ def main():
     ap.add_argument("--year", type=int, help="Only export this draft year")
     ap.add_argument("--out-dir", default=str(REPO_DATA_DIR))
     ap.add_argument("--check", action="store_true", help="Diff against existing JSON instead of writing")
+    ap.add_argument("--workbook", help="Read this workbook instead of the master (the calculated 2027 prospect sheet)")
+    ap.add_argument("--preview", action="store_true",
+                    help="Undrafted preview class: Round/Overall are projected from the big board; marks records projected")
     args = ap.parse_args()
+    if args.preview and not args.year:
+        ap.error("--preview needs --year")
 
-    wb = openpyxl.load_workbook(WORKBOOK_PATH, data_only=True)
+    wb = openpyxl.load_workbook(args.workbook or WORKBOOK_PATH, data_only=True)
 
     all_years = {}
     for pos in SOURCE_SHEETS:
         for year, records in export_position(wb, pos).items():
+            if args.preview:
+                for r in records:
+                    r["projected"] = True
             all_years.setdefault(year, []).extend(records)
 
     years = [args.year] if args.year else sorted(all_years)
@@ -207,6 +220,11 @@ def main():
             print(f"{year}: no rows found in workbook, skipping")
             continue
         out_path = out_dir / f"{year}.json"
+        if out_path.exists() and not args.preview and is_preview_file(out_path):
+            # data/2027.json is the PREVIEW class built from the 2027 prospect sheet (export_2027_preview.py).
+            # The master workbook holds only a couple of 2027 rows, so a normal run must never overwrite it.
+            print(f"{year}: {out_path.name} is a preview class, skipping (refresh it with export_2027_preview.py)")
+            continue
         if not out_path.exists() and not args.year:
             # The workbook gets next year's prospects long before they are a published class
             # (an ungraded placeholder row is enough to create a year). Adding a class to the
@@ -264,6 +282,14 @@ def sync_inline_players(records_by_year, index_html=REPO_INDEX_HTML):
     html = html[:pm.start(1)] + json.dumps(records, separators=(",", ":")) + html[pm.end(1):]
     index_html.write_text(html, encoding="utf-8")
     print("inline seed: wrote %d %d records into %s" % (len(records), year, index_html.name))
+
+
+def is_preview_file(path):
+    try:
+        recs = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return False
+    return bool(recs) and all(r.get("projected") for r in recs)
 
 
 def preserve_unexported_fields(records, existing_path):
