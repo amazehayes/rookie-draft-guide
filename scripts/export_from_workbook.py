@@ -36,7 +36,8 @@ COMMON_MAP = {
     "Round": "round",
     "Overall": "overall",
     "Years": "years",
-    "Pre-Draft Grade": "preDraftGrade",   # added 2026-11-26, on all four sheets
+    "PDG": "pdg",                         # 2026-12-03: the pre-draft grade on the Final Grade scale (marker-system build/pdg.py);
+                                          # replaced "Pre-Draft Grade" (plain marker share, key preDraftGrade)
 }
 
 # Pre-draft team-strength columns (workbook, all classes, 2026-11-30; marker-system/build/add_pre_draft_team_cols.py).
@@ -45,12 +46,10 @@ PREDRAFT_MAP = {
     "Best-Season Team": "teamSeason",
     "Teams (by attempts)": "teamSeason",
     "Team SP+": "teamSP",
-    "Pre-Draft Hit %": "pdHit",
-    "Pre-Draft Hit % +Team": "pdHitTeam",
-    "Pre-Draft Ceiling %": "pdCeil",
-    "Pre-Draft Ceiling % +Team": "pdCeilTeam",
+    "PDG Hit %": "pdHit",                 # 2026-12-03: PDG's odds replaced Pre-Draft Hit % / +Team / Ceiling % / +Team
+    "PDG Ceiling %": "pdCeil",
 }
-PREDRAFT_PCT = {"pdHit", "pdHitTeam", "pdCeil", "pdCeilTeam"}
+PREDRAFT_PCT = {"pdHit", "pdCeil"}
 
 # The 2027 prospect sheet takes school names from Draft Buzz, which spells a few differently from every
 # published class. Map them to the site's names so logos and the school filter match (2026-11-30).
