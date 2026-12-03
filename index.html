@@ -979,7 +979,7 @@ td{padding:10px 14px;white-space:nowrap;}
     <option value="rank_1qb_tep">Dynasty Value (1QB+TEP)</option>
     <option value="grade">Final Grade</option>
     <option value="markers">Markers</option>
-    <option value="pdg">PDG</option>
+    <option value="pdg">Pre-Draft Grade</option>
     <option value="draft">NFL Draft Pick</option>
     <option value="age">Age (Youngest)</option>
     <option value="name">Name A–Z</option>
@@ -1953,7 +1953,7 @@ function renderTable(){
   _lastRenderedList=list;
   if(!list.length){document.getElementById('tableBody').innerHTML='';(document.getElementById('emptyState')||{style:{}}).style.display='block';return;}
   (document.getElementById('emptyState')||{style:{}}).style.display='none';
-  document.getElementById('tableHead').innerHTML='<tr><th>#</th><th>Player</th><th>School</th><th>Pos</th><th>Age</th><th>Markers</th><th>Adv Mkrs</th><th>Grade</th><th>PDG</th><th>PDG Hit %</th><th>Label</th><th>Pick</th><th>Ht</th><th>40-Yd</th><th>Speed Score</th><th>Best PPG</th></tr>';
+  document.getElementById('tableHead').innerHTML='<tr><th>#</th><th>Player</th><th>School</th><th>Pos</th><th>Age</th><th>Markers</th><th>Adv Mkrs</th><th>Grade</th><th>Pre-Draft Grade</th><th>PDG Hit %</th><th>Label</th><th>Pick</th><th>Ht</th><th>40-Yd</th><th>Speed Score</th><th>Best PPG</th></tr>';
   let html='';
   list.forEach((p,i)=>{
     const col=posColor(p.pos);const lg=letterGrade(p.grade,p.finalGrade);
