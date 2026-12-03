@@ -36,9 +36,7 @@ COMMON_MAP = {
     "Round": "round",
     "Overall": "overall",
     "Years": "years",
-    "Pre-Draft Grade": "pdg",             # 2026-12-03: column Q now holds PDG, the pre-draft grade on the Final Grade scale
-                                          # (marker-system build/pdg.py; Addison kept the "Pre-Draft Grade" header);
-                                          # replaced "Pre-Draft Grade" (plain marker share, key preDraftGrade)
+    "Pre-Draft Grade": "pdg",             # column Q: Pre-Draft Grade on the Final Grade scale (marker-system build/pdg.py)
 }
 
 # Pre-draft team-strength columns (workbook, all classes, 2026-11-30; marker-system/build/add_pre_draft_team_cols.py).
@@ -47,7 +45,7 @@ PREDRAFT_MAP = {
     "Best-Season Team": "teamSeason",
     "Teams (by attempts)": "teamSeason",
     "Team SP+": "teamSP",
-    "PDG Hit %": "pdHit",                 # 2026-12-03: PDG's odds replaced Pre-Draft Hit % / +Team / Ceiling % / +Team
+    "PDG Hit %": "pdHit",                 # Pre-Draft Grade's odds
     "PDG Ceiling %": "pdCeil",
 }
 PREDRAFT_PCT = {"pdHit", "pdCeil"}
