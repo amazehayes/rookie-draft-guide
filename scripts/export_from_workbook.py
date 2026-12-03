@@ -36,7 +36,8 @@ COMMON_MAP = {
     "Round": "round",
     "Overall": "overall",
     "Years": "years",
-    "PDG": "pdg",                         # 2026-12-03: the pre-draft grade on the Final Grade scale (marker-system build/pdg.py);
+    "Pre-Draft Grade": "pdg",             # 2026-12-03: column Q now holds PDG, the pre-draft grade on the Final Grade scale
+                                          # (marker-system build/pdg.py; Addison kept the "Pre-Draft Grade" header);
                                           # replaced "Pre-Draft Grade" (plain marker share, key preDraftGrade)
 }
 
